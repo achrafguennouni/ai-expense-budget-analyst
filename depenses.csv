@@ -1,0 +1,27 @@
+id_transaction,date,libelle,beneficiaire,montant,categorie
+DEP-001,2026-10-02,Plein carburant camionnette,Afriquia,1350.00,
+DEP-002,2026-10-03,Loyer bureaux octobre,Immobilière Anfa,30000.00,Loyer
+DEP-003,2026-10-06,Ramettes papier et classeurs,Bureau Plus,1100.00,Fournitures de bureau
+DEP-004,2026-10-08,Impression flyers salon,Imprimerie Al Maarif,3800.00,Marketing & communication
+DEP-005,2026-10-09,Abonnement logiciel comptable,Sage Maroc,1800.00,
+DEP-006,2026-10-13,Péage autoroute Casablanca-Rabat,ADM Autoroutes,230.00,Transport & carburant
+DEP-007,2026-10-14,Stand salon professionnel,Office des Foires,8500.00,Marketing & communication
+DEP-008,2026-10-16,Billet train Al Boraq Tanger,ONCF,1340.00,
+DEP-009,2026-10-20,Entretien véhicule utilitaire,Garage Atlas Auto,2600.00,Transport & carburant
+DEP-010,2026-10-22,Écran 27 pouces,Electroplanet,2300.00,Informatique & logiciels
+DEP-011,2026-10-24,Hôtel mission Marrakech,Hôtel Atlas Asni,1650.00,Déplacements & missions
+DEP-012,2026-10-27,Publicité Facebook Ads,Meta,2300.00,
+DEP-013,2026-10-29,Carburant véhicule commercial,Shell,1400.00,Transport & carburant
+DEP-014,2026-11-03,Loyer bureaux novembre,Immobilière Anfa,30000.00,Loyer
+DEP-015,2026-11-04,Achat ordinateurs portables,Electroplanet,9800.00,
+DEP-016,2026-11-06,Licences Microsoft 365,Microsoft,2400.00,Informatique & logiciels
+DEP-017,2026-11-07,Billet avion Casablanca-Paris,Royal Air Maroc,2900.00,
+DEP-018,2026-11-10,Achat papeterie,Bureau Plus,920.00,Fournitures de bureau
+DEP-019,2026-11-10,Achat papeterie,Bureau Plus,920.00,Fournitures de bureau
+DEP-020,2026-11-12,Carburant véhicules,Afriquia,1480.00,Transport & carburant
+DEP-021,2026-11-14,Hôtel mission Tanger,Hôtel Kenzi,2890.00,Déplacements & missions
+DEP-022,2026-11-17,Publicité Google Ads,Google,4200.00,
+DEP-023,2026-11-19,Avoir retour papeterie,Bureau Plus,-350.00,Fournitures de bureau
+DEP-024,2026-11-21,Taxi mission client,Taxi Casablanca,500.00,
+DEP-025,2026-11-24,Entretien véhicule,Garage Atlas Auto,1200.00,Transport & carburant
+DEP-026,2026-11-27,Abonnement hébergement cloud,OVHcloud,1250.00,Informatique & logiciels

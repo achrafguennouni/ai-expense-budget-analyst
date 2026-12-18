@@ -1,0 +1,552 @@
+{
+  "name": "Sujet 04 - AI Expense & Budget Analyst (simplifié)",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "56178150-3040-4038-a4a0-5bda6defcc0d",
+      "name": "Message du responsable financier",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        4544,
+        1200
+      ],
+      "notesInFlow": true,
+      "webhookId": "0df510f0-3d40-4236-8d32-52e4b4e65f77",
+      "notes": "Question en langage naturel (champ chatInput)."
+    },
+    {
+      "parameters": {
+        "fileSelector": "/home/node/.n8n-files/filescsv_finance_pme/depenses.csv",
+        "options": {}
+      },
+      "id": "2af9e9c6-9e26-4317-ad27-d07cddb74554",
+      "name": "Lire depenses.csv",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        4704,
+        1344
+      ],
+      "notesInFlow": true,
+      "notes": "OUTIL : lecture réelle du fichier."
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "5d1fbbee-ba59-4621-b852-ae9c5fcc9ac8",
+      "name": "Extraire les dépenses",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        4816,
+        1056
+      ],
+      "notesInFlow": true,
+      "notes": "1 item par dépense (26)."
+    },
+    {
+      "parameters": {
+        "fileSelector": "/home/node/.n8n-files/filescsv_finance_pme/budget_mensuel.csv",
+        "options": {}
+      },
+      "id": "77b6138f-334d-4ffa-aef6-87a9fb3e9182",
+      "name": "Lire budget_mensuel.csv",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        4928,
+        1360
+      ],
+      "notesInFlow": true,
+      "executeOnce": true,
+      "notes": "Execute Once : lu une seule fois."
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "d2d996fd-cc3c-4fd1-b2f6-bdcb93731959",
+      "name": "Extraire le budget",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        5040,
+        1072
+      ],
+      "notesInFlow": true,
+      "notes": "1 item par ligne (12)."
+    },
+    {
+      "parameters": {
+        "jsCode": "// ÉTAPE 1 : CONTRÔLER LES DONNÉES ET TROUVER LE MOIS DEMANDÉ (code, sans IA)\nconst question = String($('Message du responsable financier').first().json.chatInput || '');\nconst propre = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/^﻿/, '').trim(), String(v ?? '').trim()]));\nconst depenses = $('Extraire les dépenses').all().map((i) => propre(i.json));\nconst budget = $('Extraire le budget').all().map((i) => propre(i.json));\nconst sansAccent = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');\n\n// 1. Mois demandé : \"2026-11\", \"novembre\", ... ; sinon le dernier mois du journal\nconst noms = ['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'];\nconst q = sansAccent(question);\nconst annee = (q.match(/20\\d\\d/) || ['2026'])[0];\nlet mois = (q.match(/20\\d\\d-\\d\\d/) || [])[0];\nif (!mois) {\n  const n = noms.findIndex((m) => q.includes(m));\n  mois = n >= 0 ? `${annee}-${String(n + 1).padStart(2, '0')}` : depenses.map((d) => d.date.slice(0, 7)).sort().pop();\n}\nconst moisBudget = [...new Set(budget.map((b) => b.mois))];\n\n// 2. Dépenses du mois et anomalies simples\nconst duMois = depenses.filter((d) => d.date.startsWith(mois));\nconst anomalies = [];\nconst vues = {};\nfor (const d of duMois) {\n  const cle = `${d.date}|${d.beneficiaire}|${d.montant}`;\n  if (vues[cle]) anomalies.push(`Doublon probable : ${vues[cle]} et ${d.id_transaction} (${d.libelle}, ${d.montant} MAD)`);\n  else vues[cle] = d.id_transaction;\n  if (Number(d.montant) < 0) anomalies.push(`Montant négatif : ${d.id_transaction} (${d.libelle}, ${d.montant} MAD), probablement un avoir`);\n}\n\nreturn [{ json: {\n  question,\n  mois,\n  mois_ok: moisBudget.includes(mois) && duMois.length > 0,\n  mois_disponibles: moisBudget.join(', '),\n  categories: [...new Set(budget.map((b) => b.categorie))],\n  budget_du_mois: budget.filter((b) => b.mois === mois),\n  depenses_du_mois: duMois,\n  a_categoriser: duMois.filter((d) => !d.categorie),\n  anomalies,\n} }];\n"
+      },
+      "id": "0fac02bf-a379-4dcf-884e-533fe9ac7c4e",
+      "name": "Contrôler les données",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5264,
+        1280
+      ],
+      "notesInFlow": true,
+      "notes": "Mois demandé, doublons, montants négatifs."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "10a8f511-43ec-4704-ad7f-ba195094149f",
+              "leftValue": "={{ $json.mois_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e1ef436c-c9a1-45f5-af5d-ca155afff8ed",
+      "name": "Le mois a-t-il un budget ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        5392,
+        1088
+      ],
+      "notesInFlow": true,
+      "notes": "DÉCISION : false = scénario d'erreur."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "792f594a-6d9c-4ca4-a939-af430031ac1b",
+              "name": "output",
+              "type": "string",
+              "value": "={{ '⚠️ Analyse impossible pour ' + $json.mois + ' : ce mois n\\'a pas de budget ou pas de dépenses. Aucun chiffre n\\'a été inventé.\\n\\nMois disponibles : ' + $json.mois_disponibles }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "185608cd-f2c8-4476-b0fe-6e172eb11b7e",
+      "name": "Réponse : mois sans budget",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5504,
+        1280
+      ],
+      "notesInFlow": true,
+      "notes": "On explique au lieu de deviner."
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "a_categoriser",
+        "options": {}
+      },
+      "id": "2d91b9b6-3734-450d-bd1f-b59be246be8b",
+      "name": "Une dépense par item",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        5696,
+        1088
+      ],
+      "notesInFlow": true,
+      "alwaysOutputData": true,
+      "notes": "Dépenses du mois sans catégorie. Always Output Data : la suite tourne même s'il n'y en a aucune."
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Dépense : {{ $json.libelle }}, bénéficiaire {{ $json.beneficiaire }}, {{ $json.montant }} MAD.\n\nQuelle est sa catégorie ?",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Tu es l'assistant comptable d'une PME (données fictives). Classe la dépense dans UNE de ces catégories :\n- Loyer (loyer des bureaux)\n- Fournitures de bureau (papeterie, toner, petites fournitures)\n- Informatique & logiciels (ordinateurs, écrans, licences, abonnements logiciels)\n- Transport & carburant (carburant, péage, entretien des véhicules)\n- Déplacements & missions (billets de train ou d'avion, hôtel, taxi)\n- Marketing & communication (publicité, flyers, salons)\n\nRéponds uniquement par le nom exact de la catégorie, sans phrase. Si aucune ne convient, réponds INCONNUE."
+            }
+          ]
+        }
+      },
+      "id": "6c8cac69-1b7e-4ae9-8acf-cf5aea5fab96",
+      "name": "Catégoriser la dépense (Ollama)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        5888,
+        1088
+      ],
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueRegularOutput",
+      "notes": "1 appel au modèle local par dépense."
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:latest",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "a057468e-6d05-42fc-82bd-eb7f7fb7dd4a",
+      "name": "Ollama llama3.2 (catégorisation)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        5888,
+        1264
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "mat3RHp1PZY3zyxo",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ÉTAPE 3 : VALIDER LES CATÉGORIES DE L'IA PUIS CALCULER LE BUDGET VS RÉALISÉ\n// L'IA propose, le code contrôle : une réponse hors de la liste => À_VALIDER (exclue du calcul).\n// Statut : DÉPASSEMENT si réalisé > budget ; ALERTE si 90 % <= taux < 100 % ; sinon OK.\nconst c = $('Contrôler les données').first().json;\nconst sansAccent = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');\nconst r2 = (x) => Math.round(x * 100) / 100;\n\n// 1. Catégories proposées par l'IA (même ordre que les dépenses envoyées)\n// (Split Out sort un item vide quand il n'y a rien à classer : on l'ignore)\nconst envoyees = $('Une dépense par item').all().map((i) => i.json);\nconst reponses = $input.all().map((i) => String(i.json.text || ''));\nconst categorisation = envoyees.map((d, k) => ({ d, k })).filter(({ d }) => d.id_transaction).map(({ d, k }) => {\n  const trouvee = c.categories.find((cat) => sansAccent(reponses[k]).includes(sansAccent(cat)));\n  return { id: d.id_transaction, libelle: d.libelle, reponse_ia: reponses[k].trim(), categorie: trouvee || 'À_VALIDER' };\n});\nconst choix = Object.fromEntries(categorisation.map((x) => [x.id, x.categorie]));\n\n// 2. Réalisé par catégorie\nconst realise = {};\nfor (const d of c.depenses_du_mois) {\n  const cat = d.categorie || choix[d.id_transaction];\n  if (cat && cat !== 'À_VALIDER') realise[cat] = (realise[cat] || 0) + Number(d.montant);\n}\n\n// 3. Comparaison au budget du mois\nconst lignes = c.budget_du_mois.map((b) => {\n    const budget = Number(b.budget_mad);\n    const reel = r2(realise[b.categorie] || 0);\n    const taux = r2((reel / budget) * 100);\n    const statut = reel > budget ? 'DÉPASSEMENT' : taux >= 90 && taux < 100 ? 'ALERTE' : 'OK';\n    return { categorie: b.categorie, budget, realise: reel, ecart: r2(reel - budget), taux, statut };\n  });\n\nconst tableau = lignes.map((l) => `| ${l.categorie} | ${l.budget.toFixed(2)} | ${l.realise.toFixed(2)} | ${l.ecart.toFixed(2)} | ${l.taux} % | ${l.statut} |`).join('\\n');\nconst aValider = categorisation.filter((x) => x.categorie === 'À_VALIDER').map((x) => `${x.id} (${x.libelle})`);\n\nreturn [{ json: {\n  question: c.question,\n  mois: c.mois,\n  lignes,\n  depassements: lignes.filter((l) => l.statut === 'DÉPASSEMENT'),\n  categorisation,\n  tableau: '| Catégorie | Budget | Réalisé | Écart | Taux | Statut |\\n|---|---|---|---|---|---|\\n' + tableau,\n  resume_pour_agent: [\n    `Mois analysé : ${c.mois}`,\n    ...lignes.map((l) => `- ${l.categorie} : budget ${l.budget}, réalisé ${l.realise}, statut ${l.statut}`),\n    `Anomalies : ${c.anomalies.length ? c.anomalies.join(' ; ') : 'aucune'}`,\n    `Dépenses à valider (catégorie non reconnue) : ${aValider.length ? aValider.join(', ') : 'aucune'}`,\n  ].join('\\n'),\n} }];\n"
+      },
+      "id": "344d0c2e-968e-47d8-bbc7-06160c89e7ef",
+      "name": "Calculer le budget vs réalisé",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6160,
+        1088
+      ],
+      "notesInFlow": true,
+      "notes": "L'IA propose, le code contrôle et calcule."
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "==Question : {{ $json.question }}\n\nRésultats calculés à partir des fichiers :\n{{ $json.resume_pour_agent }}",
+        "options": {
+          "systemMessage": "Tu es l'analyste budgétaire d'Atlas Distribution SARL (entreprise fictive).\nOn te donne la liste exacte des dépassements et des alertes, déjà calculée par un programme.\n- Recopie ces listes telles quelles, sans ajouter, retirer ni modifier aucune catégorie ni aucun chiffre.\n- Pour chaque dépassement, appelle l'outil calculator avec : réalisé - budget, puis réalisé / budget * 100.\n- Écris ensuite 1 ou 2 recommandations concrètes.\nRéponds en français, 8 lignes maximum, avec les titres : Dépassements, Alertes, Recommandations.",
+          "maxIterations": 10,
+          "returnIntermediateSteps": true
+        }
+      },
+      "id": "c622f89c-6a2b-439d-8038-3fd5b73f8901",
+      "name": "Agent analyste budgétaire",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        6384,
+        1104
+      ],
+      "notesInFlow": true,
+      "onError": "continueRegularOutput",
+      "notes": "Choisit d'appeler Calculator ; étapes intermédiaires conservées."
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:latest",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "c5edadf3-2a0b-4e25-b453-b2df8b55716a",
+      "name": "Ollama llama3.2 (agent)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        6368,
+        1296
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "mat3RHp1PZY3zyxo",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "e18051af-a499-45d0-9f64-22887868726c",
+      "name": "Calculator",
+      "type": "@n8n/n8n-nodes-langchain.toolCalculator",
+      "typeVersion": 1,
+      "position": [
+        6528,
+        1328
+      ],
+      "notesInFlow": true,
+      "notes": "OUTIL : calculs visibles dans les logs."
+    },
+    {
+      "parameters": {
+        "jsCode": "// ÉTAPE 5 : VÉRIFIER CE QUE L'AGENT A VRAIMENT FAIT, PUIS RÉPONDRE\n// On ne croit pas l'agent sur parole : on lit ses étapes intermédiaires.\nconst a = $input.first().json;\nconst c = $('Calculer le budget vs réalisé').first().json;\nconst sansAccent = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');\n\nconst appels = (a.intermediateSteps || []).filter((e) => sansAccent(e?.action?.tool).includes('calculator'));\nconst synthese = String(a.output || '(pas de réponse de l\\'agent)');\nconst oublies = c.depassements.filter((d) => !sansAccent(synthese).includes(sansAccent(d.categorie)));\n\nconst controles = [\n  appels.length\n    ? `✅ Calculator appelé ${appels.length} fois : ` + appels.map((e) => `${e.action.toolInput?.input ?? JSON.stringify(e.action.toolInput)} = ${e.observation}`).join(' ; ')\n    : '⚠️ Calculator n\\'a pas été appelé : seuls les chiffres du tableau (calculés par le code) font foi.',\n  oublies.length\n    ? `⚠️ Dépassements absents de la synthèse : ${oublies.map((d) => d.categorie).join(', ')}`\n    : '✅ Tous les dépassements sont cités dans la synthèse.',\n];\nconst ia = c.categorisation.map((x) => `- ${x.id} ${x.libelle} → ${x.categorie}`).join('\\n') || '- aucune';\n\nreturn [{ json: { output: [\n  `## Budget vs réalisé, ${c.mois}`,\n  synthese,\n  '### Tableau (calculé par le code à partir des fichiers)',\n  c.tableau,\n  '### Catégories proposées par l\\'IA',\n  ia,\n  '### Contrôles',\n  controles.join('\\n'),\n].join('\\n\\n') } }];\n"
+      },
+      "id": "dd449520-0349-4f2b-8920-fbca855a6c0b",
+      "name": "Vérifier et répondre",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6688,
+        1104
+      ],
+      "notesInFlow": true,
+      "notes": "Contrôle des appels réels à Calculator. Son champ output s'affiche dans le chat."
+    },
+    {
+      "parameters": {
+        "content": "Zone 1\n",
+        "height": 496,
+        "width": 688,
+        "color": "#DDF0A8"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4480,
+        1040
+      ],
+      "id": "077d8dc9-60fb-4b0a-801b-5167946a06c7",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "Zone 2",
+        "height": 496,
+        "width": 400,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5232,
+        1104
+      ],
+      "id": "b1143996-64e6-431f-8569-f7c1dda8dd23",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "Zone 3",
+        "height": 496,
+        "width": 656,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        5648,
+        1040
+      ],
+      "id": "483bee0d-62c8-4a71-9deb-12d913be9b2a",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "Zone 4",
+        "height": 496,
+        "width": 640,
+        "color": "#B4CAEE"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        6336,
+        1040
+      ],
+      "id": "315ee46d-17cd-424b-b030-8f84fea2f9ec",
+      "name": "Sticky Note4"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Message du responsable financier": {
+      "main": [
+        [
+          {
+            "node": "Lire depenses.csv",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire depenses.csv": {
+      "main": [
+        [
+          {
+            "node": "Extraire les dépenses",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraire les dépenses": {
+      "main": [
+        [
+          {
+            "node": "Lire budget_mensuel.csv",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire budget_mensuel.csv": {
+      "main": [
+        [
+          {
+            "node": "Extraire le budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraire le budget": {
+      "main": [
+        [
+          {
+            "node": "Contrôler les données",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contrôler les données": {
+      "main": [
+        [
+          {
+            "node": "Le mois a-t-il un budget ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Une dépense par item": {
+      "main": [
+        [
+          {
+            "node": "Catégoriser la dépense (Ollama)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Catégoriser la dépense (Ollama)": {
+      "main": [
+        [
+          {
+            "node": "Calculer le budget vs réalisé",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculer le budget vs réalisé": {
+      "main": [
+        [
+          {
+            "node": "Agent analyste budgétaire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent analyste budgétaire": {
+      "main": [
+        [
+          {
+            "node": "Vérifier et répondre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Le mois a-t-il un budget ?": {
+      "main": [
+        [
+          {
+            "node": "Une dépense par item",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Réponse : mois sans budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama llama3.2 (catégorisation)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Catégoriser la dépense (Ollama)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama llama3.2 (agent)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent analyste budgétaire",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculator": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent analyste budgétaire",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "8f3d6a73-b14a-4b37-a511-1efac6664680",
+  "meta": {
+    "instanceId": "81be94b94e0a54e14fb4229f141d99446e818c50fb7013854db714c2926730a3"
+  },
+  "nodeGroups": [],
+  "id": "2ndlKjjwUrXP0Qhc",
+  "tags": []
+}
