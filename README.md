@@ -2,8 +2,6 @@
 
 Agent IA d'analyse des dépenses et du budget, construit avec **n8n** et un modèle local **Ollama (llama3.2)**.
 
-Mini-projet Agentic AI, sujet 04 · ENSET Mohammedia · Master TNPEIC (S10, 2026–2027)
-Réalisé par Abdessamad Bouysfi, Achraf Geunouni et Yassine Laouzi.
 
 > Toutes les données sont **fictives** (Atlas Distribution SARL, PME fictive de Casablanca, montants en MAD). Aucune donnée réelle, aucun mot de passe ni clé API.
 
